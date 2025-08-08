@@ -1,0 +1,89 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Xcode version
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.0.app || true
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          brew update
+          brew install xcodegen xcbeautify
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for iOS Simulator (Debug)
+        run: |
+          xcodebuild                 -project PhotoWipe.xcodeproj                 -scheme PhotoWipe                 -configuration Debug                 -sdk iphonesimulator                 -destination 'platform=iOS Simulator,name=iPhone 15'                 CODE_SIGNING_ALLOWED=NO                 CODE_SIGNING_REQUIRED=NO                 clean build | xcbeautify
+        env:
+          NSUnbufferedIO: "YES"
+
+      - name: Package .app (Simulator)
+        run: |
+          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -type d -name "Build" -maxdepth 2 | head -n 1)/Products/Debug-iphonesimulator/PhotoWipe.app
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" PhotoWipe.app.zip
+          echo "Packed at $(pwd)/PhotoWipe.app.zip"
+
+      - name: Upload artifact (Simulator)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoWipe-app-simulator
+          path: PhotoWipe.app.zip
+
+  build-ipa-unsigned:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Xcode version
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.0.app || true
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          brew update
+          brew install xcodegen xcbeautify
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for iPhoneOS (Unsigned)
+        run: |
+          xcodebuild                 -project PhotoWipe.xcodeproj                 -scheme PhotoWipe                 -configuration Release                 -sdk iphoneos                 -destination 'generic/platform=iOS'                 CODE_SIGNING_ALLOWED=NO                 CODE_SIGNING_REQUIRED=NO                 clean build | xcbeautify
+
+      - name: Locate .app
+        id: locate_app
+        run: |
+          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -path "*/Build/Products/Release-iphoneos/PhotoWipe.app" -print -quit)
+          echo "app_path=$APP_PATH" >> $GITHUB_OUTPUT
+
+      - name: Make unsigned .ipa
+        run: |
+          mkdir -p Payload
+          cp -R "${{ steps.locate_app.outputs.app_path }}" Payload/
+          zip -r PhotoWipe-unsigned.ipa Payload
+          rm -rf Payload
+          echo "IPA at $(pwd)/PhotoWipe-unsigned.ipa"
+
+      - name: Upload artifact (.ipa unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoWipe-unsigned-ipa
+          path: PhotoWipe-unsigned.ipa
