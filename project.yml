@@ -1,0 +1,31 @@
+name: PhotoWipe
+options:
+  bundleIdPrefix: com.yourcompany
+configs:
+  Debug: debug
+  Release: release
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    SWIFT_VERSION: 5.9
+    DEVELOPMENT_TEAM: "" # not required for simulator builds
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  PhotoWipe:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Sources/PhotoWipe
+    info:
+      path: Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourcompany.PhotoWipe
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: NO
+    scheme:
+      testTargets: []
